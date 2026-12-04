@@ -166,6 +166,12 @@ body{background:#0b0d10;color:#eef1f3;font-family:system-ui,sans-serif}.hero{pad
           <input id="query" type="search" required maxlength="180" autocomplete="off" placeholder="e.g. APEC">
           <button id="search-button" type="submit" class="primary">Search</button>
         </div>
+        <section id="explore-topics" style="margin:16px 0 20px">
+          <strong style="color:#b7e7d2">Topics to Explore</strong>
+          <p class="fine">Not sure what to search for? How about these topics?</p>
+          <div id="topic-suggestions" style="display:flex;flex-wrap:wrap;gap:8px"></div>
+          <p id="topic-status" class="fine" role="status" aria-live="polite">Loading recent news topics…</p>
+        </section>
         <label class="form-label" for="search-mode">Search mode</label><select id="search-mode" style="background:#192128;color:#fff;padding:10px;border:1px solid #39434d;border-radius:6px;margin:8px 0"><option value="market">Search Market</option><option value="publisher">Publisher Country</option></select><p class="fine" id="mode-note">Compare localized Google News results, regardless of publisher country.</p><div class="market-top">
           <label class="form-label" id="markets-label">Choose 2–3 countries</label>
           <p id="request-count">2 selected · 2 API searches</p>
@@ -378,6 +384,16 @@ function renderBoard(){const w=$("board-grid");w.replaceChildren();if(!saved.siz
         updateMarketSelection();
       }
     });
+    async function loadExploreTopics(){
+      const key="gp-explore-topics-v1", status=$("topic-status"), box=$("topic-suggestions");
+      let cached=null;try{cached=JSON.parse(localStorage.getItem(key));}catch{}
+      function valid(d){return d && Number.isFinite(d.updated) && Array.isArray(d.topics) && d.topics.length && d.topics.every(t=>typeof t==="string" && t.length<=180);}
+      function display(d,stale=false){box.replaceChildren();for(const topic of d.topics.slice(0,6)){const b=element("button",null,topic);b.type="button";b.style.cssText="border:1px solid #435750;border-radius:20px;padding:7px 12px;background:#192128;color:#b7e7d2;cursor:pointer";b.onclick=()=>{$("query").value=topic;$("query-lang").value="en";$("query").focus();};box.append(b);}status.textContent=(stale?"Previous suggestions · ":"Recent news headlines · ")+new Date(d.updated).toLocaleString();}
+      if(valid(cached)&&Date.now()-cached.updated<86400000){display(cached);return;}
+      if(valid(cached))display(cached,true);
+      try{const r=await fetch("/api/topics",{signal:AbortSignal.timeout(30000)});const d=await r.json();if(!r.ok||!valid(d))throw Error();display(d);try{localStorage.setItem(key,JSON.stringify(d));}catch{}}catch{if(valid(cached))display(cached,true);else status.textContent="Recent topic suggestions are unavailable. You can still search any issue.";}
+    }
+    loadExploreTopics();
   </script>
 </body>
 </html>
